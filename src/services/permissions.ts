@@ -91,6 +91,7 @@ export function canAccessStore(
 ): boolean {
   if (!targetStoreId) return true;
   if (role === 'owner') return true;
-  if (!storeIds || storeIds.length === 0) return true;
+  // An empty scope must not silently grant access to every store.
+  if (!storeIds || storeIds.length === 0) return false;
   return storeIds.includes(targetStoreId);
 }

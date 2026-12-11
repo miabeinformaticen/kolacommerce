@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { and, desc, eq } from 'drizzle-orm';
+import { and, desc, eq, inArray } from 'drizzle-orm';
 import { db } from '../db/index.ts';
 import {
   auditLogs,
@@ -50,11 +50,11 @@ orgRouter.get('/me', requireAuth, async (req: AuthRequest, res) => {
     const companyIds = rows.map((r) => r.company.id);
     const allStores =
       companyIds.length > 0
-        ? await db.select().from(stores).where(eq(stores.isActive, true))
+        ? await db.select().from(stores).where(and(eq(stores.isActive, true), inArray(stores.companyId, companyIds)))
         : [];
     const allModules =
       companyIds.length > 0
-        ? await db.select().from(companyModules)
+        ? await db.select().from(companyModules).where(inArray(companyModules.companyId, companyIds))
         : [];
 
     for (const cid of companyIds) {

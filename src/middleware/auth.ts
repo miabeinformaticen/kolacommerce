@@ -3,7 +3,7 @@ import type { Request, Response, NextFunction } from 'express';
 import { and, eq } from 'drizzle-orm';
 import { adminAuth } from '../lib/firebase-admin.ts';
 import { db } from '../db/index.ts';
-import { apiKeys, auditLogs, companyMemberships, companyModules, users } from '../db/schema.ts';
+import { apiKeys, auditLogs, companyMemberships, companyModules, stores, users } from '../db/schema.ts';
 import { canAccessStore, hasPermission } from '../services/permissions.ts';
 
 export interface AuthUserRecord {
@@ -153,11 +153,23 @@ export function requireCompanyAccess(requiredPermission?: string) {
       const paramStoreId = req.params['storeId'] ? Number(req.params['storeId']) : undefined;
       const targetStoreId = paramStoreId || bodyStoreId || queryStoreId;
 
-      if (targetStoreId && Number.isInteger(targetStoreId)) {
+      if (targetStoreId !== undefined) {
+        if (!Number.isInteger(targetStoreId) || targetStoreId <= 0) {
+          res.status(400).json({ error: 'Identifiant boutique invalide.' });
+          return;
+        }
         if (!canAccessStore(membership.role, membership.storeIds ?? [], targetStoreId)) {
           res.status(403).json({
             error: 'Accès refusé : vous n’êtes pas habilité sur cette boutique.',
           });
+          return;
+        }
+        const [store] = await db
+          .select({ id: stores.id })
+          .from(stores)
+          .where(and(eq(stores.id, targetStoreId), eq(stores.companyId, companyId)));
+        if (!store) {
+          res.status(404).json({ error: 'Boutique introuvable dans cette entreprise.' });
           return;
         }
       }

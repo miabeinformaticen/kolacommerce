@@ -18,7 +18,10 @@ const __dirname = path.dirname(__filename);
 
 export function createApp() {
   const app = express();
-  app.set('trust proxy', true);
+  // Trust only an explicitly configured proxy hop count. Unrestricted trust
+  // lets clients spoof X-Forwarded-For and evade IP-based rate limits.
+  const trustedProxyHops = Number(process.env['TRUST_PROXY_HOPS'] ?? 0);
+  app.set('trust proxy', Number.isInteger(trustedProxyHops) && trustedProxyHops >= 0 ? trustedProxyHops : 0);
   app.use(securityHeaders);
   app.use(express.json({ limit: '2mb' }));
 
