@@ -45,11 +45,6 @@ const changePlanSchema = z.object({
   paymentProvider: z.enum(['tmoney', 'flooz', 'card', 'bank_transfer']).default('tmoney'),
 });
 
-const payInvoiceSchema = z.object({
-  externalReference: z.string().min(4).max(120),
-  paymentMethod: z.enum(['tmoney', 'flooz', 'card', 'bank_transfer']).default('tmoney'),
-});
-
 const toggleModuleSchema = z.object({
   enabled: z.boolean(),
 });
@@ -193,43 +188,11 @@ saasComplianceRouter.post(
   '/companies/:companyId/subscription/invoices/:invoiceId/pay',
   requireAuth,
   requireCompanyAccess(PERMISSIONS.BILLING_MANAGE),
-  validateBody(payInvoiceSchema),
   async (req: AuthRequest, res) => {
     try {
-      const companyId = Number(req.params['companyId']);
-      const invoiceId = Number(req.params['invoiceId']);
-      const body = req.body as z.infer<typeof payInvoiceSchema>;
-
-      const [existing] = await db
-        .select()
-        .from(saasInvoices)
-        .where(and(eq(saasInvoices.id, invoiceId), eq(saasInvoices.companyId, companyId)));
-
-      if (!existing) {
-        res.status(404).json({ error: 'Facture SaaS introuvable.' });
-        return;
-      }
-
-      const [paidInvoice] = await db
-        .update(saasInvoices)
-        .set({
-          status: 'paid',
-          paymentMethod: body.paymentMethod,
-          externalReference: body.externalReference.trim(),
-          paidAt: new Date(),
-        })
-        .where(eq(saasInvoices.id, existing.id))
-        .returning();
-
-      await db
-        .update(companySubscriptions)
-        .set({
-          status: 'active',
-          updatedAt: new Date(),
-        })
-        .where(eq(companySubscriptions.id, existing.subscriptionId));
-
-      res.json({ invoice: paidInvoice });
+      // No provider verification/webhook integration exists yet. Never treat
+      // a client declaration as proof of payment; leave invoice state unchanged.
+      res.status(501).json({ error: 'Confirmation automatique du paiement indisponible; le règlement doit être vérifié par un prestataire authentifié.' });
     } catch (error) {
       console.error('Pay SaaS invoice failed:', error);
       res.status(500).json({ error: 'Impossible de confirmer le règlement de la facture SaaS.' });
