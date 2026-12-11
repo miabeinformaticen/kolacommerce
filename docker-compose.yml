@@ -1,0 +1,43 @@
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: kolacommerce_pg
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${SQL_USER:-commerce_app}
+      POSTGRES_PASSWORD: ${SQL_PASSWORD:-commerce_dev_password}
+      POSTGRES_DB: ${SQL_DB_NAME:-commerce_platform}
+    ports:
+      - "5432:5432"
+    volumes:
+      - kolacommerce_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${SQL_USER:-commerce_app} -d ${SQL_DB_NAME:-commerce_platform}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: kolacommerce_app
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "3000:3000"
+    environment:
+      NODE_ENV: production
+      PORT: 3000
+      SQL_HOST: db
+      SQL_PORT: 5432
+      SQL_USER: ${SQL_USER:-commerce_app}
+      SQL_PASSWORD: ${SQL_PASSWORD:-commerce_dev_password}
+      SQL_DB_NAME: ${SQL_DB_NAME:-commerce_platform}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      APP_URL: ${APP_URL:-http://localhost:3000}
+
+volumes:
+  kolacommerce_pgdata:

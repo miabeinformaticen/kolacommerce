@@ -1,0 +1,59 @@
+name: KolaCommerce CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+    branches: [main, master]
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: commerce_app
+          POSTGRES_PASSWORD: ci_test_password
+          POSTGRES_DB: commerce_platform
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    env:
+      NODE_ENV: test
+      SQL_HOST: 127.0.0.1
+      SQL_PORT: 5432
+      SQL_USER: commerce_app
+      SQL_PASSWORD: ci_test_password
+      SQL_DB_NAME: commerce_platform
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci || npm install
+
+      - name: TypeScript typecheck (lint)
+        run: npm run lint
+
+      - name: Build frontend bundle
+        run: npm run build
+
+      - name: Push PostgreSQL schema via Drizzle
+        run: npx drizzle-kit push --force --config=src/db/drizzle.config.ts
+
+      - name: Run unit and PostgreSQL integration tests
+        run: npm test
